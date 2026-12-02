@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { db, getTodayStr } from '../utils/api';
 import { AppLanguage, getLanguageText } from '../utils/i18n';
+import { getConsumptionCostPerUnit, isDryProductionMaterial } from '../utils/productionInventory';
 
 interface DashboardProps {
   setCurrentTab: (tab: string) => void;
@@ -71,17 +72,22 @@ export default function Dashboard({ setCurrentTab, onViewInvoice, language = 'en
     const plaster = materials.find((item) => item.name.toLowerCase().includes('plaster'));
     return sum + record.plasterParisUsed * (plaster?.costPerUnit || 0);
   }, 0);
-  const dryPanniMaterialCostToday = dryProd.filter((record) => record.date === todayStr).reduce((sum, record) => sum + (record.panniConsumptions || []).reduce((consumptionSum, consumption) => {
-    const panni = panniTypes.find((item) => item.id === consumption.panniTypeId);
-    return consumptionSum + Number(consumption.calculatedAmount || 0) * (panni?.costPerUnit || 0);
-  }, 0), 0);
-  const finalMaterialCostToday = finalProd.filter((record) => record.date === todayStr).reduce((sum, record) => sum + (record.consumptions || []).reduce((consumptionSum, consumption) => {
-    const material = materials.find((item) => item.name.toLowerCase() === consumption.materialName.toLowerCase());
-    const panni = consumption.panniTypeId ? panniTypes.find((item) => item.id === consumption.panniTypeId) : undefined;
-    const hdPaper = consumption.hdPaperTypeId ? hdPaperTypes.find((item) => item.id === consumption.hdPaperTypeId) : undefined;
-    return consumptionSum + Number(consumption.calculatedAmount || 0) * (material?.costPerUnit || panni?.costPerUnit || hdPaper?.costPerUnit || 0);
-  }, 0), 0);
-  const materialCostToday = wetMaterialCostToday + dryPanniMaterialCostToday + finalMaterialCostToday;
+  const dryMaterialCostToday = dryProd.filter((record) => record.date === todayStr).reduce((sum, record) => {
+    const dryConsumptions = [...(record.panniConsumptions || []), ...(record.materialConsumptions || [])];
+    return sum + dryConsumptions.reduce((consumptionSum, consumption) => (
+      consumptionSum + Number(consumption.calculatedAmount || 0) * getConsumptionCostPerUnit(consumption, materials, panniTypes, hdPaperTypes)
+    ), 0);
+  }, 0);
+  const legacyDryMaterialCostToday = finalProd.filter((record) => record.date === todayStr).reduce((sum, record) => (
+    sum + (record.consumptions || []).filter((consumption) => isDryProductionMaterial(consumption.materialName))
+      .reduce((consumptionSum, consumption) => consumptionSum + Number(consumption.calculatedAmount || 0) * getConsumptionCostPerUnit(consumption, materials, panniTypes, hdPaperTypes), 0)
+  ), 0);
+  const dryProductionMaterialCostToday = dryMaterialCostToday + legacyDryMaterialCostToday;
+  const finalMaterialCostToday = finalProd.filter((record) => record.date === todayStr).reduce((sum, record) => (
+    sum + (record.consumptions || []).filter((consumption) => !isDryProductionMaterial(consumption.materialName))
+      .reduce((consumptionSum, consumption) => consumptionSum + Number(consumption.calculatedAmount || 0) * getConsumptionCostPerUnit(consumption, materials, panniTypes, hdPaperTypes), 0)
+  ), 0);
+  const materialCostToday = wetMaterialCostToday + dryProductionMaterialCostToday + finalMaterialCostToday;
 
   const tCrossCostToday = sales.filter((sale) => sale.date === todayStr).reduce((sum, sale) => {
     const item = tCrosses.find((entry) => entry.id === sale.tCrossTypeId) || tCrosses.find((entry) => entry.name === sale.tCrossTypeName) || tCrosses[0];

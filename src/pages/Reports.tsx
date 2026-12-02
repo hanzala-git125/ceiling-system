@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { db, getTodayStr, getCustomerOutstandingBalance } from '../utils/api';
 import { AppLanguage, getLanguageText } from '../utils/i18n';
+import { getConsumptionCostPerUnit, isDryProductionMaterial, ProductionConsumption } from '../utils/productionInventory';
 
 type ReportScope = 'daily' | 'weekly' | 'monthly' | 'custom';
 
@@ -134,6 +135,13 @@ export default function ReportsPage({ language = 'en' }: ReportsPageProps) {
   const totalWetReceivedToDry = filteredDry.reduce((sum, r) => sum + r.wetPlatesReceived, 0);
   const totalDryReceivedToFinal = filteredFinal.reduce((sum, r) => sum + r.dryPlatesReceived, 0);
   const soldQty = filteredSales.reduce((sum, s) => sum + s.quantity, 0);
+  const remainingWet = Math.max(0, wet.reduce((sum, record) => sum + record.wetPlatesProduced, 0)
+    - dry.reduce((sum, record) => sum + record.wetPlatesReceived, 0)
+    + dry.reduce((sum, record) => sum + (record.wetPlatesReturned || 0), 0));
+  const remainingDry = Math.max(0, dry.reduce((sum, record) => sum + record.dryPlatesProduced, 0)
+    - final.reduce((sum, record) => sum + record.dryPlatesReceived, 0));
+  const remainingFinal = Math.max(0, final.reduce((sum, record) => sum + record.finalPlatesProduced, 0)
+    - sales.reduce((sum, sale) => sum + sale.quantity, 0));
 
   const effectiveBaseUnits = Math.max(totalFinalProduced, 1);
   const rawLabourCost = filteredLabour.filter((entry) => entry.type === 'earning').reduce((sum, entry) => {
@@ -156,24 +164,63 @@ export default function ReportsPage({ language = 'en' }: ReportsPageProps) {
   }, 0);
   const labourCost = rawLabourCost;
 
-  const stockUsedCost = filteredWet.reduce((sum, record) => {
-    const material = materials.find((item) => item.name.toLowerCase().includes('plaster'));
-    if (!material || record.plasterParisUsed <= 0) return sum;
-    return sum + record.plasterParisUsed * material.costPerUnit;
-  }, 0) + filteredDry.reduce((sum, record) => {
-    return sum + (record.panniConsumptions || []).reduce((consumptionSum, consumption) => {
+  type StageName = 'wet' | 'dry' | 'final';
+  type StageUsage = { materialName: string; quantity: number; unit: string; cost: number };
+  const stageUsageMaps: Record<StageName, Map<string, StageUsage>> = {
+    wet: new Map(),
+    dry: new Map(),
+    final: new Map(),
+  };
+  const addStageUsage = (stage: StageName, consumption: ProductionConsumption, displayName = consumption.materialName) => {
+    const key = `${displayName.toLowerCase()}|${consumption.unit.toLowerCase()}`;
+    const usage = stageUsageMaps[stage].get(key) || { materialName: displayName, quantity: 0, unit: consumption.unit, cost: 0 };
+    usage.quantity += Number(consumption.calculatedAmount || 0);
+    usage.cost += Number(consumption.calculatedAmount || 0)
+      * getConsumptionCostPerUnit(consumption, materials, panniTypes, hdPaperTypes);
+    stageUsageMaps[stage].set(key, usage);
+  };
+
+  filteredWet.forEach((record) => {
+    const plaster = materials.find((item) => item.name.toLowerCase().includes('plaster'));
+    if (plaster && record.plasterParisUsed > 0) {
+      addStageUsage('wet', {
+        materialName: plaster.name,
+        calculatedAmount: record.plasterParisUsed,
+        unit: plaster.unit,
+      });
+    }
+  });
+  filteredDry.forEach((record) => {
+    (record.panniConsumptions || []).forEach((consumption) => {
       const panni = panniTypes.find((item) => item.id === consumption.panniTypeId);
-      return consumptionSum + Number(consumption.calculatedAmount || 0) * (panni?.costPerUnit || 0);
-    }, 0);
-  }, 0) + filteredFinal.reduce((sum, record) => {
-    return sum + (record.consumptions || []).reduce((consumptionSum, cons) => {
-      const material = materials.find((item) => item.name.toLowerCase() === cons.materialName.toLowerCase());
-      const panni = cons.panniTypeId ? panniTypes.find((item) => item.id === cons.panniTypeId) : undefined;
-      const hdPaper = cons.hdPaperTypeId ? hdPaperTypes.find((item) => item.id === cons.hdPaperTypeId) : undefined;
-      const costPerUnit = material?.costPerUnit || panni?.costPerUnit || hdPaper?.costPerUnit || 0;
-      return consumptionSum + Number(cons.calculatedAmount || 0) * costPerUnit;
-    }, 0);
-  }, 0);
+      addStageUsage('dry', consumption, panni?.name || consumption.materialName);
+    });
+    (record.materialConsumptions || []).forEach((consumption) => addStageUsage('dry', consumption));
+  });
+  filteredFinal.forEach((record) => {
+    (record.consumptions || []).forEach((consumption) => {
+      if (consumption.materialName.toLowerCase().includes('plaster')) return;
+      if (isDryProductionMaterial(consumption.materialName)) {
+        const panni = consumption.panniTypeId
+          ? panniTypes.find((item) => item.id === consumption.panniTypeId)
+          : undefined;
+        addStageUsage('dry', consumption, panni?.name || consumption.materialName);
+      } else {
+        addStageUsage('final', consumption);
+      }
+    });
+  });
+  const stageUsage = {
+    wet: [...stageUsageMaps.wet.values()],
+    dry: [...stageUsageMaps.dry.values()],
+    final: [...stageUsageMaps.final.values()],
+  };
+  const stageMaterialCosts = {
+    wet: stageUsage.wet.reduce((sum, item) => sum + item.cost, 0),
+    dry: stageUsage.dry.reduce((sum, item) => sum + item.cost, 0),
+    final: stageUsage.final.reduce((sum, item) => sum + item.cost, 0),
+  };
+  const stockUsedCost = stageMaterialCosts.wet + stageMaterialCosts.dry + stageMaterialCosts.final;
 
   const materialCostPerPlate = totalFinalProduced > 0 ? stockUsedCost / totalFinalProduced : 0;
   const wasteCost = totalWasteQty * materialCostPerPlate;
@@ -202,10 +249,6 @@ export default function ReportsPage({ language = 'en' }: ReportsPageProps) {
   // include T Cross stock used into overall stockUsedCost
   const accessoryStockUsedCost = tCrossStockUsedCost + wallAngleStockUsedCost;
   const totalStockUsedCost = stockUsedCost + accessoryStockUsedCost;
-
-  const remainingWet = Math.max(0, totalWetProduced - totalWetReceivedToDry + filteredDry.reduce((sum, record) => sum + (record.wetPlatesReturned || 0), 0));
-  const remainingDry = Math.max(0, totalDryProduced - totalDryReceivedToFinal);
-  const remainingFinal = Math.max(0, totalFinalProduced - soldQty);
 
   const revenue = netRevenue;
   const netProfit = revenue - stockUsedCost - accessoryStockUsedCost - wasteCost - totalExpenses - labourCost;
@@ -367,6 +410,52 @@ export default function ReportsPage({ language = 'en' }: ReportsPageProps) {
             <p className="font-mono text-sm font-extrabold text-slate-700 mt-1">{totalWasteQty.toLocaleString()} pcs</p>
           </div>
         </div>
+
+        <section className="rounded-xl border border-slate-200 p-4 mb-6">
+          <div className="flex items-center gap-2 mb-1">
+            <Layers size={16} className="text-indigo-600" />
+            <h3 className="font-display font-bold text-slate-800 text-sm">Production Inventory Analytics</h3>
+          </div>
+          <p className="text-[10px] text-slate-400 mb-4">
+            Produced plates, material usage and estimated input cost follow this report range. Plate stock is the current all-time balance.
+          </p>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {([
+              { key: 'wet', label: 'Wet Production', produced: totalWetProduced, stock: remainingWet, usage: stageUsage.wet, cost: stageMaterialCosts.wet },
+              { key: 'dry', label: 'Dry Production', produced: totalDryProduced, stock: remainingDry, usage: stageUsage.dry, cost: stageMaterialCosts.dry },
+              { key: 'final', label: 'Final Production', produced: totalFinalProduced, stock: remainingFinal, usage: stageUsage.final, cost: stageMaterialCosts.final },
+            ] as const).map((stage) => (
+              <div key={stage.key} className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <h4 className="font-bold text-slate-700 text-xs">{stage.label}</h4>
+                <div className="grid grid-cols-3 gap-2 my-3">
+                  <div className="rounded-md bg-white p-2">
+                    <p className="text-[9px] uppercase text-slate-400">Produced</p>
+                    <p className="font-mono font-bold text-slate-800 mt-1">{stage.produced.toLocaleString()} pcs</p>
+                  </div>
+                  <div className="rounded-md bg-white p-2">
+                    <p className="text-[9px] uppercase text-slate-400">Stock now</p>
+                    <p className="font-mono font-bold text-slate-800 mt-1">{stage.stock.toLocaleString()} pcs</p>
+                  </div>
+                  <div className="rounded-md bg-white p-2">
+                    <p className="text-[9px] uppercase text-slate-400">Material cost</p>
+                    <p className="font-mono font-bold text-slate-800 mt-1">{formatCurrency(stage.cost)}</p>
+                  </div>
+                </div>
+                <p className="text-[9px] uppercase font-bold tracking-wider text-slate-400 mb-1">Inventory deducted in range</p>
+                {stage.usage.length > 0 ? (
+                  <div className="space-y-1">
+                    {stage.usage.map((item) => (
+                      <div key={`${item.materialName}-${item.unit}`} className="flex items-center justify-between gap-2 text-[10px]">
+                        <span className="text-slate-600 truncate">{item.materialName}</span>
+                        <span className="font-mono text-slate-800 shrink-0">{item.quantity.toLocaleString()} {item.unit}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="text-[10px] text-slate-400">No inventory deductions in this range.</p>}
+              </div>
+            ))}
+          </div>
+        </section>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
           <div className="rounded-xl border border-slate-200 p-4">

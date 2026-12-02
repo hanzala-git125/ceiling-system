@@ -3,6 +3,7 @@ import { Sun, ArrowRight, Search, Trash2, Edit2, AlertCircle, FileSpreadsheet, X
 import { db, getTodayStr, convertFormulaAmountToStock, refreshPanniTypesFromApi } from '../utils/api';
 import { DryProduction, LabourLedgerEntry, PanniType, RawMaterial, WasteRecord } from '../types';
 import { AppLanguage } from '../utils/i18n';
+import { isDryProductionMaterial } from '../utils/productionInventory';
 
 interface DryProductionPageProps {
   language?: AppLanguage;
@@ -82,11 +83,19 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
       return;
     }
 
-    const panniFormulas = formulas.filter((form) => form.materialName.toLowerCase().includes('panni'));
+    const dryFormulas = formulas.filter((form) => isDryProductionMaterial(form.materialName));
+    const panniFormulas = dryFormulas.filter((form) => form.materialName.toLowerCase().includes('panni'));
+    const materialFormulas = dryFormulas.filter((form) => !form.materialName.toLowerCase().includes('panni'));
     const updatedPanniTypes = db.getPanniTypes().map((item) => ({ ...item }));
     (editingRecord?.panniConsumptions || []).forEach((consumption) => {
       const previousType = updatedPanniTypes.find((item) => item.id === consumption.panniTypeId);
       if (previousType) previousType.quantity += consumption.calculatedAmount;
+    });
+
+    const restoredMaterials = db.getMaterials();
+    (editingRecord?.materialConsumptions || []).forEach((consumption) => {
+      const previousMaterial = restoredMaterials.find((item) => item.id === consumption.materialId);
+      if (previousMaterial) previousMaterial.quantity += consumption.calculatedAmount;
     });
 
     const selectedPanniType = updatedPanniTypes.find((item) => item.id === selectedPanniTypeId);
@@ -118,6 +127,33 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
         })
       : [];
 
+    const materialConsumptions = materialFormulas.map((form) => {
+        const material = restoredMaterials.find((item) => item.name.toLowerCase() === form.materialName.toLowerCase());
+        if (!material) {
+          setError(`No inventory item matches the dry production formula "${form.materialName}". Add the material to inventory before saving.`);
+          return null;
+        }
+
+        const converted = convertFormulaAmountToStock(form.amount * produced, form.unit, material);
+        return {
+          materialName: material.name,
+          calculatedAmount: Math.round(converted.amount * 1000) / 1000,
+          unit: converted.unit,
+          materialId: material.id,
+        };
+    });
+    if (materialConsumptions.some((consumption) => consumption === null)) return;
+    const validMaterialConsumptions = materialConsumptions.filter((consumption): consumption is NonNullable<typeof consumption> => consumption !== null);
+    const insufficientMaterial = validMaterialConsumptions.find((consumption) => {
+        const material = restoredMaterials.find((item) => item.id === consumption.materialId);
+        return !material || material.quantity < consumption.calculatedAmount;
+    });
+    if (insufficientMaterial) {
+        const material = restoredMaterials.find((item) => item.id === insufficientMaterial.materialId);
+        setError(`Insufficient ${insufficientMaterial.materialName} stock. Need ${insufficientMaterial.calculatedAmount.toLocaleString()} ${insufficientMaterial.unit}, have ${(material?.quantity ?? 0).toLocaleString()} ${insufficientMaterial.unit}.`);
+        return;
+    }
+
     const requiredPanniStock = panniConsumptions.reduce((sum, consumption) => sum + consumption.calculatedAmount, 0);
     if (selectedPanniType && selectedPanniType.quantity < requiredPanniStock) {
       setError(`Insufficient ${selectedPanniType.name} stock. Need ${requiredPanniStock.toLocaleString()} ${selectedPanniType.unit}, have ${selectedPanniType.quantity.toLocaleString()} ${selectedPanniType.unit}.`);
@@ -126,6 +162,33 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
     if (selectedPanniType) selectedPanniType.quantity -= requiredPanniStock;
 
     const activeId = editingRecord ? editingRecord.id : 'dry_' + Math.random().toString(36).substr(2, 9);
+    if (editingRecord?.materialConsumptions?.length) {
+        db.saveTransactions(db.getTransactions().filter((transaction) => !transaction.notes.includes(activeId)));
+    }
+    db.saveMaterials(restoredMaterials);
+    validMaterialConsumptions.forEach((consumption) => {
+        const material = restoredMaterials.find((item) => item.id === consumption.materialId);
+        if (material) {
+          material.quantity -= consumption.calculatedAmount;
+          material.updatedAt = date;
+        }
+    });
+    db.saveMaterials(restoredMaterials);
+    validMaterialConsumptions.forEach((consumption) => {
+        const transactions = db.getTransactions();
+        transactions.push({
+          id: 'tx_' + Math.random().toString(36).substr(2, 9),
+          materialId: consumption.materialId,
+          materialName: consumption.materialName,
+          type: 'out',
+          quantity: consumption.calculatedAmount,
+          cost: 0,
+          date,
+          notes: `Automated deduction for dry production run: ${produced} plates (Ref: ${activeId})`,
+          unit: consumption.unit,
+        });
+        db.saveTransactions(transactions);
+    });
 
     const updatedRecord: DryProduction = {
       id: activeId,
@@ -138,6 +201,7 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
       panniTypeId: selectedPanniType?.id,
       panniType: selectedPanniType?.name,
       panniConsumptions,
+      materialConsumptions: validMaterialConsumptions,
       createdAt: editingRecord ? editingRecord.createdAt : getTodayStr(),
     };
 
@@ -238,6 +302,13 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
         const panniType = updatedPanniTypes.find((item) => item.id === consumption.panniTypeId);
         if (panniType) panniType.quantity += consumption.calculatedAmount;
       });
+      const updatedMaterials = db.getMaterials();
+      (deletedRecord?.materialConsumptions || []).forEach((consumption) => {
+        const material = updatedMaterials.find((item) => item.id === consumption.materialId);
+        if (material) material.quantity += consumption.calculatedAmount;
+      });
+      db.saveMaterials(updatedMaterials);
+      db.saveTransactions(db.getTransactions().filter((transaction) => !transaction.notes.includes(id)));
       if (deletedRecord?.panniConsumptions?.length) {
         db.savePanniTypes(updatedPanniTypes);
         setPanniTypes(updatedPanniTypes);
@@ -385,7 +456,7 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
                 <option value="">-- Select panni type --</option>
                 {panniTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
-              <p className="text-[10px] text-slate-400 mt-1">Panni stock is recorded against dry output using the active formula.</p>
+              <p className="text-[10px] text-slate-400 mt-1">Panni, Maia, PVA Glue and Brown Paper are deducted using active formulas.</p>
             </div>
 
             <div>
@@ -455,7 +526,7 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
                   <th className="py-3 px-2 text-right">Wet Received</th>
                   <th className="py-3 px-2 text-right">Dry Produced</th>
                   <th className="py-3 px-2 text-right">Breakage Waste</th>
-                  <th className="py-3 px-2">Panni Type</th>
+                  <th className="py-3 px-2">Dry Materials / Panni Type</th>
                   <th className="py-3 px-2">Operator Notes</th>
                   <th className="py-3 px-2 text-right">Actions</th>
                 </tr>
@@ -484,6 +555,11 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
                         {rec.panniConsumptions?.map((consumption, index) => (
                           <span key={`${consumption.panniTypeId}-${index}`} className="block text-[10px] text-slate-400">
                             {consumption.calculatedAmount.toLocaleString()} {consumption.unit}
+                          </span>
+                        ))}
+                        {rec.materialConsumptions?.map((consumption, index) => (
+                          <span key={`${consumption.materialId}-${index}`} className="block text-[10px] text-slate-500">
+                            {consumption.materialName}: {consumption.calculatedAmount.toLocaleString()} {consumption.unit}
                           </span>
                         ))}
                       </td>

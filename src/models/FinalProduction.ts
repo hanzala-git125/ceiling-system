@@ -11,7 +11,10 @@ const FinalProductionSchema = new mongoose.Schema({
   consumptions: [{
     materialName: { type: String, required: true },
     calculatedAmount: { type: Number, required: true },
-    unit: { type: String, required: true }
+    unit: { type: String, required: true },
+    materialId: { type: String },
+    panniTypeId: { type: String },
+    hdPaperTypeId: { type: String }
   }]
 }, { timestamps: true });
 

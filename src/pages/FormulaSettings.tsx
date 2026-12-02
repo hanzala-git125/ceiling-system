@@ -146,8 +146,7 @@ export default function FormulaSettings({ language = 'en' }: FormulaSettingsProp
         <div>
           <h4 className="font-bold text-slate-800">Dynamic Production Calculations</h4>
           <p className="text-indigo-600 mt-1 font-medium leading-relaxed">
-            The formulas below determine the exact amount of raw materials required to produce **one single final manufactured plate**. 
-            When Final Production is recorded, the system will dynamically query these values to calculate total consumption, deduct stock, and log audit details automatically.
+            The formulas below determine material use per plate. Plaster Paris is deducted in Wet Production; Panni, Maia, PVA Glue, and Brown Paper are deducted in Dry Production; all remaining formula materials are deducted in Final Production.
           </p>
         </div>
       </div>

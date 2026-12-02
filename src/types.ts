@@ -32,6 +32,7 @@ export interface FinalProduction {
     unit: string;
     panniTypeId?: string;
     hdPaperTypeId?: string;
+    materialId?: string;
   }[];
 }
 
@@ -90,6 +91,12 @@ export interface DryProduction {
     calculatedAmount: number;
     unit: string;
     panniTypeId: string;
+  }[];
+  materialConsumptions?: {
+    materialName: string;
+    calculatedAmount: number;
+    unit: string;
+    materialId: string;
   }[];
   createdAt: string;
 }

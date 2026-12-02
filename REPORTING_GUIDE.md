@@ -12,12 +12,13 @@ Use the following sequence for a balanced daily or monthly report:
 2. Dry Production
    - Enter the dry plates produced from the wet batch.
    - Example: 980 dry plates from 1000 wet plates.
+   - Panni, Maia, PVA Glue, and Brown Paper are deducted using their active formulas.
    - The difference (20 plates) becomes waste/defect quantity automatically.
 
 3. Final Production
    - Enter the final plates produced from dry stock.
    - Example: 950 final plates from 980 dry plates.
-   - This deducts formula-based material consumption and updates the final stock position.
+   - This deducts remaining formula materials (excluding Panni, Maia, PVA Glue, and Brown Paper) and updates the final stock position.
 
 4. Labour Entries
    - Create or select operators for wet, dry, and final stages.
@@ -27,7 +28,7 @@ Use the following sequence for a balanced daily or monthly report:
 
 5. Supplier and Inventory
    - Record supplier purchases and payments in the supplier ledger.
-   - Keep raw material stock levels realistic so the final production deductions are valid.
+   - Keep raw material stock levels realistic so dry and final production deductions are valid.
    - If supplier payments are entered, they should appear in the supplier ledger and not be counted as sales revenue.
 
 6. Customer and Sales
@@ -66,10 +67,12 @@ If other expenses are zero, the report can remain positive if material cost is l
 
 ### Dry Production
 - Example: received 1000 wet plates, produced 980 dry plates
+- Dry-stage inventory formulas deduct Panni, Maia, PVA Glue, and Brown Paper
 - Waste automatically becomes 20 plates
 
 ### Final Production
 - Example: received 980 dry plates, produced 950 final plates
+- Remaining formula materials are deducted at this stage
 - Waste automatically becomes 30 plates
 
 ### Labour
@@ -92,6 +95,7 @@ If other expenses are zero, the report can remain positive if material cost is l
 ## 4. How to keep reports correct
 
 - Always create production entries before sales.
+- Production Inventory Analytics separates each stage's material usage and cost; its plate-stock figures show current balances while consumption follows the selected report range.
 - Always record labour against the same production run if you want labour cost to be linked to that run.
 - Avoid entering duplicate labour expenses in both labour and expenses unless you intend to double-count labour.
 - If you want the report to show positive profit, keep material consumption and operational expense values realistic.

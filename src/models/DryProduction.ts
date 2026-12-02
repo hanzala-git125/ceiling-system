@@ -16,6 +16,12 @@ const DryProductionSchema = new mongoose.Schema({
     unit: { type: String, required: true },
     panniTypeId: { type: String, required: true },
   }],
+  materialConsumptions: [{
+    materialName: { type: String, required: true },
+    calculatedAmount: { type: Number, required: true },
+    unit: { type: String, required: true },
+    materialId: { type: String, required: true },
+  }],
   createdAt: { type: String, required: true }
 }, { timestamps: true });
 

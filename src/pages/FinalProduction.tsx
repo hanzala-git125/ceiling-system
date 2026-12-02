@@ -3,6 +3,7 @@ import { CheckSquare, ArrowRight, Eye, Clipboard, Trash2, Edit2, AlertCircle, Re
 import { db, getTodayStr, adjustMaterialStock, convertFormulaAmountToStock } from '../utils/api';
 import { FinalProduction, Formula, LabourLedgerEntry, RawMaterial, InventoryTransaction, HdPaperType } from '../types';
 import { AppLanguage } from '../utils/i18n';
+import { isDryProductionMaterial } from '../utils/productionInventory';
 
 interface FinalProductionPageProps {
   language?: AppLanguage;
@@ -63,7 +64,7 @@ export default function FinalProductionPage({ language = 'en' }: FinalProduction
   const getConsumptionPreview = (quantity: number) => {
     return formulas
       .filter((form) => !form.materialName.toLowerCase().includes('plaster'))
-      .filter((form) => !form.materialName.toLowerCase().includes('panni'))
+      .filter((form) => !isDryProductionMaterial(form.materialName))
       .map((form) => {
         let amountNeeded = form.amount * quantity;
         let unitUsed = form.unit;
@@ -151,6 +152,7 @@ export default function FinalProductionPage({ language = 'en' }: FinalProduction
       calculatedAmount: p.calculatedAmount,
       unit: p.unit,
       hdPaperTypeId: p.hdPaperTypeId,
+      materialId: materials.find((material) => material.name.toLowerCase() === p.materialName.toLowerCase())?.id,
     }));
 
     const newRecord: FinalProduction = {
