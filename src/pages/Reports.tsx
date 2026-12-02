@@ -425,29 +425,29 @@ export default function ReportsPage({ language = 'en' }: ReportsPageProps) {
               { key: 'dry', label: 'Dry Production', produced: totalDryProduced, stock: remainingDry, usage: stageUsage.dry, cost: stageMaterialCosts.dry },
               { key: 'final', label: 'Final Production', produced: totalFinalProduced, stock: remainingFinal, usage: stageUsage.final, cost: stageMaterialCosts.final },
             ] as const).map((stage) => (
-              <div key={stage.key} className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+              <div key={stage.key} className="min-w-0 rounded-lg border border-slate-100 bg-slate-50/70 p-3">
                 <h4 className="font-bold text-slate-700 text-xs">{stage.label}</h4>
-                <div className="grid grid-cols-3 gap-2 my-3">
-                  <div className="rounded-md bg-white p-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 my-3">
+                  <div className="min-w-0 rounded-md bg-white p-2">
                     <p className="text-[9px] uppercase text-slate-400">Produced</p>
-                    <p className="font-mono font-bold text-slate-800 mt-1">{stage.produced.toLocaleString()} pcs</p>
+                    <p className="font-mono font-bold text-slate-800 mt-1 text-xs leading-tight break-all">{stage.produced.toLocaleString()} pcs</p>
                   </div>
-                  <div className="rounded-md bg-white p-2">
+                  <div className="min-w-0 rounded-md bg-white p-2">
                     <p className="text-[9px] uppercase text-slate-400">Stock now</p>
-                    <p className="font-mono font-bold text-slate-800 mt-1">{stage.stock.toLocaleString()} pcs</p>
+                    <p className="font-mono font-bold text-slate-800 mt-1 text-xs leading-tight break-all">{stage.stock.toLocaleString()} pcs</p>
                   </div>
-                  <div className="rounded-md bg-white p-2">
+                  <div className="min-w-0 rounded-md bg-white p-2">
                     <p className="text-[9px] uppercase text-slate-400">Material cost</p>
-                    <p className="font-mono font-bold text-slate-800 mt-1">{formatCurrency(stage.cost)}</p>
+                    <p className="font-mono font-bold text-slate-800 mt-1 text-xs leading-tight [overflow-wrap:anywhere]">{formatCurrency(stage.cost)}</p>
                   </div>
                 </div>
                 <p className="text-[9px] uppercase font-bold tracking-wider text-slate-400 mb-1">Inventory deducted in range</p>
                 {stage.usage.length > 0 ? (
                   <div className="space-y-1">
                     {stage.usage.map((item) => (
-                      <div key={`${item.materialName}-${item.unit}`} className="flex items-center justify-between gap-2 text-[10px]">
-                        <span className="text-slate-600 truncate">{item.materialName}</span>
-                        <span className="font-mono text-slate-800 shrink-0">{item.quantity.toLocaleString()} {item.unit}</span>
+                      <div key={`${item.materialName}-${item.unit}`} className="flex items-start justify-between gap-2 text-[10px]">
+                        <span className="text-slate-600 min-w-0 break-words">{item.materialName}</span>
+                        <span className="font-mono text-slate-800 text-right [overflow-wrap:anywhere]">{item.quantity.toLocaleString()} {item.unit}</span>
                       </div>
                     ))}
                   </div>

@@ -13,11 +13,12 @@ Use the following sequence for a balanced daily or monthly report:
    - Enter the dry plates produced from the wet batch.
    - Example: 980 dry plates from 1000 wet plates.
    - Panni, Maia, PVA Glue, and Brown Paper are deducted using their active formulas.
-   - The difference (20 plates) becomes waste/defect quantity automatically.
+   - Enter waste plates manually; output plus waste cannot exceed wet plates received. Any balance is recorded as returned wet plates.
 
 3. Final Production
    - Enter the final plates produced from dry stock.
    - Example: 950 final plates from 980 dry plates.
+   - Enter waste plates manually so final output plus waste equals dry plates received.
    - This deducts remaining formula materials (excluding Panni, Maia, PVA Glue, and Brown Paper) and updates the final stock position.
 
 4. Labour Entries
@@ -68,12 +69,12 @@ If other expenses are zero, the report can remain positive if material cost is l
 ### Dry Production
 - Example: received 1000 wet plates, produced 980 dry plates
 - Dry-stage inventory formulas deduct Panni, Maia, PVA Glue, and Brown Paper
-- Waste automatically becomes 20 plates
+- Manually enter the waste count; any remaining balance is treated as returned wet plates
 
 ### Final Production
 - Example: received 980 dry plates, produced 950 final plates
 - Remaining formula materials are deducted at this stage
-- Waste automatically becomes 30 plates
+- Manually enter waste so final output plus waste equals the amount received
 
 ### Labour
 - Default rate: Rs. 18 per plate

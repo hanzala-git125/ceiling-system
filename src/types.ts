@@ -22,6 +22,7 @@ export interface FinalProduction {
   date: string;
   dryPlatesReceived: number;
   finalPlatesProduced: number;
+  wastePlates?: number;
   notes?: string;
   panniType?: string;
   hdPaperType?: string;

@@ -21,15 +21,12 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
   const [date, setDate] = useState(getTodayStr());
   const [received, setReceived] = useState<number>(latestWetProduction?.wetPlatesProduced ?? 1000);
   const [produced, setProduced] = useState<number>(980);
-  const [wastePlates, setWastePlates] = useState<number>(Math.max(0, (latestWetProduction?.wetPlatesProduced ?? 1000) - 980));
-  const [wasteManuallyEdited, setWasteManuallyEdited] = useState(false);
+  const [wastePlates, setWastePlates] = useState<number>(0);
   const [selectedOperatorId, setSelectedOperatorId] = useState('');
 
   useEffect(() => {
     if (latestWetProduction) {
       setReceived(latestWetProduction.wetPlatesProduced);
-      setWastePlates(Math.max(0, latestWetProduction.wetPlatesProduced - produced));
-      setWasteManuallyEdited(false);
     }
   }, [latestWetProduction?.id]);
 
@@ -78,7 +75,11 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
       setError('Dry plates produced cannot exceed the number of wet plates received.');
       return;
     }
-    if (wastePlates < 0 || produced + wastePlates > received) {
+    if (!Number.isInteger(wastePlates) || wastePlates < 0) {
+      setError('Waste plates must be entered as a whole number greater than or equal to zero.');
+      return;
+    }
+    if (produced + wastePlates > received) {
       setError('Dry plates produced and waste cannot exceed the number of wet plates received.');
       return;
     }
@@ -276,8 +277,7 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
     // Reset Form
     setReceived(1000);
     setProduced(980);
-    setWastePlates(20);
-    setWasteManuallyEdited(false);
+    setWastePlates(0);
     setNotes('');
     setEditingRecord(null);
     triggerToast(editingRecord ? 'Dry production record updated.' : 'Dry production record committed.');
@@ -289,7 +289,6 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
     setReceived(rec.wetPlatesReceived);
     setProduced(rec.dryPlatesProduced);
     setWastePlates(rec.wastePlates);
-    setWasteManuallyEdited(true);
     setSelectedPanniTypeId(rec.panniTypeId || '');
     setNotes(rec.notes || '');
   };
@@ -330,8 +329,7 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
     setEditingRecord(null);
     setReceived(1000);
     setProduced(980);
-    setWastePlates(20);
-    setWasteManuallyEdited(false);
+    setWastePlates(0);
     setNotes('');
   };
 
@@ -401,11 +399,7 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
                   min="1"
                   required
                   value={received}
-                  onChange={(e) => {
-                    const nextReceived = parseFloat(e.target.value) || 0;
-                    setReceived(nextReceived);
-                    if (!wasteManuallyEdited) setWastePlates(Math.max(0, nextReceived - produced));
-                  }}
+                  onChange={(e) => setReceived(parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 border border-slate-100 rounded-lg bg-slate-50 text-slate-800 font-mono font-bold"
                 />
               </div>
@@ -416,11 +410,7 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
                   min="1"
                   required
                   value={produced}
-                  onChange={(e) => {
-                    const nextProduced = parseFloat(e.target.value) || 0;
-                    setProduced(nextProduced);
-                    if (!wasteManuallyEdited) setWastePlates(Math.max(0, received - nextProduced));
-                  }}
+                  onChange={(e) => setProduced(parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 border border-slate-100 rounded-lg bg-slate-50 text-slate-800 font-mono font-bold"
                 />
               </div>
@@ -436,7 +426,6 @@ export default function DryProductionPage({ language = 'en' }: DryProductionPage
                 value={wastePlates}
                 onChange={(e) => {
                   setWastePlates(parseFloat(e.target.value) || 0);
-                  setWasteManuallyEdited(true);
                 }}
                 className="w-full px-3 py-2 border border-slate-100 rounded-lg bg-slate-50 text-slate-800 font-mono font-bold"
               />

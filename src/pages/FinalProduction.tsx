@@ -23,6 +23,7 @@ export default function FinalProductionPage({ language = 'en' }: FinalProduction
   const [date, setDate] = useState(getTodayStr());
   const [dryReceived, setDryReceived] = useState<number>(latestDryProduction?.dryPlatesProduced ?? 1000);
   const [finalProduced, setFinalProduced] = useState<number>(950);
+  const [wastePlates, setWastePlates] = useState<number>(0);
 
   useEffect(() => {
     if (latestDryProduction) {
@@ -129,6 +130,10 @@ export default function FinalProductionPage({ language = 'en' }: FinalProduction
       setError('Final plates produced cannot exceed dry plates received.');
       return;
     }
+    if (!Number.isInteger(wastePlates) || wastePlates < 0) {
+      setError('Waste plates must be entered as a whole number greater than or equal to zero.');
+      return;
+    }
     if (formulas.some((form) => form.materialName.toLowerCase().includes('hd paper')) && !selectedHdPaperType) {
       setError('Please select an HD paper type before saving this production batch.');
       return;
@@ -160,6 +165,7 @@ export default function FinalProductionPage({ language = 'en' }: FinalProduction
       date,
       dryPlatesReceived: dryReceived,
       finalPlatesProduced: finalProduced,
+      wastePlates,
       notes: notes.trim(),
       hdPaperType: selectedHdPaperType?.name,
       createdAt: getTodayStr(),
@@ -194,15 +200,14 @@ export default function FinalProductionPage({ language = 'en' }: FinalProduction
     db.saveHdPaperTypes(updatedHdPaperTypes);
     setHdPaperTypes(updatedHdPaperTypes);
 
-    const wasteQuantity = Math.max(0, dryReceived - finalProduced);
-    if (wasteQuantity > 0) {
+    if (wastePlates > 0) {
       const wasteRecords = db.getWasteRecords();
       wasteRecords.push({
-        id: 'waste_final_' + Math.random().toString(36).substr(2, 9),
+        id: 'waste_final_' + activeId,
         date,
         source: 'dry',
-        quantity: wasteQuantity,
-        notes: `Final packaging loss from batch (${dryReceived} dry received, ${finalProduced} final produced)`,
+        quantity: wastePlates,
+        notes: `Final packaging loss from batch (${dryReceived} dry received, ${finalProduced} final produced, ${wastePlates} waste)`,
         createdAt: getTodayStr(),
       });
       db.saveWasteRecords(wasteRecords);
@@ -243,7 +248,8 @@ export default function FinalProductionPage({ language = 'en' }: FinalProduction
 
     // Reset Form
     setDryReceived(1000);
-    setFinalProduced(950);
+    setFinalProduced(1000);
+    setWastePlates(0);
     setNotes('');
     triggerToast(`Final production of ${finalProduced} plates committed. Materials deducted from stock.`);
   };
@@ -295,6 +301,7 @@ export default function FinalProductionPage({ language = 'en' }: FinalProduction
       const updated = records.filter((r) => r.id !== rec.id);
       db.saveFinalProduction(updated);
       setRecords(updated);
+      db.saveWasteRecords(db.getWasteRecords().filter((waste) => waste.id !== `waste_final_${rec.id}`));
 
       // Refresh states
       setMaterials(db.getMaterials());
@@ -381,6 +388,22 @@ export default function FinalProductionPage({ language = 'en' }: FinalProduction
                   className="w-full px-3 py-2 border border-slate-100 rounded-lg bg-slate-50 text-slate-800 font-mono font-bold"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-slate-500 font-semibold uppercase tracking-wider mb-1">Waste Plates (pcs)</label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                required
+                value={wastePlates}
+                onChange={(e) => setWastePlates(parseFloat(e.target.value) || 0)}
+                className="w-full px-3 py-2 border border-slate-100 rounded-lg bg-slate-50 text-slate-800 font-mono font-bold"
+              />
+              <p className="text-[10px] text-slate-400 mt-1">
+                Final output plus waste must equal dry plates received.
+              </p>
             </div>
 
             <div>
@@ -482,7 +505,7 @@ export default function FinalProductionPage({ language = 'en' }: FinalProduction
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                 {records.length > 0 ? (
                   [...records].reverse().map((rec) => {
-                    const defects = Math.max(0, rec.dryPlatesReceived - rec.finalPlatesProduced);
+                    const defects = rec.wastePlates ?? Math.max(0, rec.dryPlatesReceived - rec.finalPlatesProduced);
                     return (
                       <tr key={rec.id} className="hover:bg-slate-50/50 transition-colors">
                         <td className="py-3 px-2 font-semibold text-slate-800 font-mono">

@@ -196,7 +196,7 @@ Track the drying stage with wet plates received and dry plates produced.
 - Enter wet plates received from the wet stage
 - Record dry plate output
 - Deduct Panni, Maia, PVA Glue, and Brown Paper from inventory using the active formulas
-- Track breakage/waste automatically as the difference
+- Enter waste plates manually; waste plus dry output cannot exceed wet plates received
 - Associate operators and labour costs for drying
 
 ### Final Production
@@ -204,9 +204,10 @@ Track the drying stage with wet plates received and dry plates produced.
 Complete the product assembly stage and deduct final-stage material usage.
 
 - Enter dry plates received and final plates produced
+- Enter waste plates manually; final output plus waste must equal dry plates received
 - Preview formula-based material consumption before saving
 - Deduct remaining formula materials and HD Paper stock automatically; dry-stage materials are excluded
-- Generate waste records for remaining plate loss
+- Generate waste records for manually entered plate loss
 
 ### Waste Management
 
@@ -314,14 +315,15 @@ Models are defined in `src/types.ts` and mirrored in the backend Mongoose schema
 
 1. Go to Dry Production.
 2. Enter wet plates received and final dry plates produced, e.g. received `1000`, produced `980`.
-3. Save. Panni, Maia, PVA Glue, and Brown Paper are deducted by their active formulas, and waste of `20` plates is logged automatically.
+3. Enter waste plates manually (e.g. `20`), then save. Panni, Maia, PVA Glue, and Brown Paper are deducted by their active formulas.
 
 ### 5. Record final production
 
 1. Go to Final Production.
 2. Enter dry plates received and final plates produced, e.g. received `980`, produced `940`.
-3. Select the HD Paper type if used.
-4. Save. Remaining formula materials (excluding dry-stage items) are deducted based on formulas.
+3. Manually enter the waste count (e.g. `40`) so final output plus waste equals dry plates received.
+4. Select the HD Paper type if used.
+5. Save. Remaining formula materials (excluding dry-stage items) are deducted based on formulas.
 
 ### 6. Create a customer invoice
 

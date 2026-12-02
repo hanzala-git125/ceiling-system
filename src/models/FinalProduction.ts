@@ -5,6 +5,7 @@ const FinalProductionSchema = new mongoose.Schema({
   date: { type: String, required: true },
   dryPlatesReceived: { type: Number, required: true },
   finalPlatesProduced: { type: Number, required: true },
+  wastePlates: { type: Number },
   notes: { type: String },
   panniType: { type: String },
   createdAt: { type: String, required: true },
